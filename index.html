@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Photo Bauble print sheet</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Gloock&family=Figtree:wght@400;600&display=swap');
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ec,#0f1f19);--panel:light-dark(#ffffff,#183229);--ink:light-dark(#14271f,#eef3ef);--mute:light-dark(#53665d,#a9bcb2);--green:#1d4a37;--red:#c0262d;--line:light-dark(#d9d4c7,#2c4a3e)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Gloock,Georgia,serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+button,.file{font:600 16px Figtree,sans-serif;min-height:44px;padding:0 18px;border-radius:22px;border:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+button:focus-visible,.file:focus-within,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.top{background:var(--green);color:#f4efe2}
+.top h1{font-size:clamp(32px,5vw,48px);max-width:18ch}
+.top p{max-width:62ch;margin:12px 0 0;color:#d5e3da}
+.eds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;max-width:1000px;margin:0 auto}
+.ed{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:12px;justify-items:center}
+.ed h2{font-size:24px;justify-self:start}
+.ed canvas{width:100%;max-width:320px;aspect-ratio:1;touch-action:none;cursor:grab;border-radius:4px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;width:100%}
+.file{background:var(--red);color:#fff;position:relative}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+label.z{display:flex;gap:10px;align-items:center;width:100%;max-width:320px;color:var(--mute);font-size:14px}
+label.z input{flex:1;accent-color:var(--red);height:44px}
+.out{max-width:1000px;margin:0 auto;display:grid;gap:16px}
+.out h2{font-size:28px}
+#sheet{width:100%;aspect-ratio:3/2;background:#fff;border-radius:6px;box-shadow:0 10px 30px #0003}
+.save{background:var(--green);color:#fff}
+#msg{color:var(--mute);font-size:14px;margin:0}
+.tips{color:var(--mute);font-size:15px;max-width:70ch;margin:0;padding-left:1.2em}
+</style></head><body>
+<header class="band top"><h1>Photo sheet for the Photo Bauble</h1>
+<p>Add two photos, drag and zoom each into its square, then download a 10×15 cm print at 300 dpi. Cut on the thin line (50×50 mm). The dashed circle shows what stays visible through the round 48 mm window. Your photos never leave your device.</p></header>
+<main class="band"><div class="eds" id="eds"></div></main>
+<section class="band out" style="padding-top:0">
+<h2>Print sheet, 15 × 10 cm</h2>
+<canvas id="sheet" width="1772" height="1181"></canvas>
+<div class="row" style="justify-content:flex-start"><button class="save" id="save">Download JPEG for printing</button></div>
+<p id="msg"></p>
+<ul class="tips">
+<li>Order it as a regular 10×15 cm print, no cropping or borders ("fit"/"no crop"), or print at 100 % scale on photo paper.</li>
+<li>Place both photos back to back in the square seat of part A, photo 1 facing A's window, then twist part B in to lock.</li>
+<li>Cut slightly inside the line if the photos feel tight in the seat.</li>
+</ul>
+</section>
+<script>
+{
+const DPI=300, MM=DPI/25.4, W=1772, H=1181;
+const CUT=50, BLEED=53, WIN=48;
+const centers=[[40,50],[110,50]];
+const slots=[0,1].map(i=>({img:null,z:1,ox:0,oy:0,i}));
+document.getElementById('eds').innerHTML=slots.map(s=>`<div class="ed"><h2>${s.i?'Photo 2 · back':'Photo 1 · front'}</h2>
+<canvas id="c${s.i}" width="640" height="640" aria-label="Photo ${s.i+1} editor. Drag to move."></canvas>
+<label class="z">Zoom <input type="range" id="z${s.i}" min="1" max="4" step="0.01" value="1"></label>
+<div class="row"><span class="file">Choose photo<input type="file" accept="image/*" id="f${s.i}"></span><button class="ghost" id="r${s.i}">Reset</button></div></div>`).join('');
+function drawPhoto(ctx,cx,cy,r,s){
+  ctx.save();ctx.beginPath();ctx.rect(cx-r,cy-r,2*r,2*r);ctx.clip();
+  if(!s.img){ctx.fillStyle='#e8e2d4';ctx.fillRect(cx-r,cy-r,2*r,2*r);
+    ctx.fillStyle='#8a8370';ctx.font=`${r*.14}px Figtree,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('Photo '+(s.i+1),cx,cy);ctx.restore();return}
+  const iw=s.img.naturalWidth,ih=s.img.naturalHeight,k=2*r/Math.min(iw,ih)*s.z,dw=iw*k,dh=ih*k;
+  ctx.drawImage(s.img,cx-dw/2+s.ox*r,cy-dh/2+s.oy*r,dw,dh);ctx.restore();
+}
+function clamp(s){
+  if(!s.img)return;const iw=s.img.naturalWidth,ih=s.img.naturalHeight,m=Math.min(iw,ih);
+  const mx=iw/m*s.z-1,my=ih/m*s.z-1;
+  s.ox=Math.max(-mx,Math.min(mx,s.ox));s.oy=Math.max(-my,Math.min(my,s.oy));
+}
+function drawEd(s){
+  const c=document.getElementById('c'+s.i),x=c.getContext('2d'),r=310,k=r/(BLEED/2);
+  x.clearRect(0,0,640,640);drawPhoto(x,320,320,r,s);
+  x.lineWidth=3;x.strokeStyle='#fff';x.setLineDash([12,10]);x.beginPath();x.arc(320,320,WIN/2*k,0,7);x.stroke();
+  x.setLineDash([]);x.strokeStyle='#c0262d';x.strokeRect(320-CUT/2*k,320-CUT/2*k,CUT*k,CUT*k);
+}
+const sheet=document.getElementById('sheet'),sx=sheet.getContext('2d');
+function drawSheet(){
+  sx.fillStyle='#fff';sx.fillRect(0,0,W,H);
+  slots.forEach((s,i)=>{const[cx,cy]=centers[i];drawPhoto(sx,cx*MM,cy*MM,BLEED/2*MM,s);
+    sx.lineWidth=2;sx.strokeStyle='#555';sx.strokeRect((cx-CUT/2)*MM,(cy-CUT/2)*MM,CUT*MM,CUT*MM);
+    sx.fillStyle='#777';sx.font='28px sans-serif';sx.textAlign='center';
+    sx.fillText(`Cut on line · ${CUT}×${CUT} mm · ${i?'back':'front'}`,cx*MM,(cy+BLEED/2+5)*MM);});
+}
+function redraw(s){clamp(s);drawEd(s);drawSheet()}
+slots.forEach(s=>{
+  const c=document.getElementById('c'+s.i),z=document.getElementById('z'+s.i);
+  document.getElementById('f'+s.i).addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
+    const im=new Image();im.onload=()=>{s.img=im;s.z=1;s.ox=s.oy=0;z.value=1;redraw(s)};im.src=URL.createObjectURL(f)});
+  z.addEventListener('input',()=>{s.z=+z.value;redraw(s)});
+  document.getElementById('r'+s.i).addEventListener('click',()=>{s.z=1;s.ox=s.oy=0;z.value=1;redraw(s)});
+  let drag=null;
+  c.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId);c.style.cursor='grabbing'});
+  c.addEventListener('pointermove',e=>{if(!drag)return;const sc=c.clientWidth/640*310;
+    s.ox+=(e.clientX-drag[0])/sc;s.oy+=(e.clientY-drag[1])/sc;drag=[e.clientX,e.clientY];redraw(s)});
+  const up=()=>{drag=null;c.style.cursor='grab'};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+  c.addEventListener('wheel',e=>{e.preventDefault();s.z=Math.max(1,Math.min(4,s.z*(e.deltaY<0?1.06:1/1.06)));z.value=s.z;redraw(s)},{passive:false});
+  drawEd(s);
+});
+drawSheet();
+const msg=document.getElementById('msg');
+document.getElementById('save').addEventListener('click',()=>{
+  if(!slots.some(s=>s.img)){msg.textContent='Add at least one photo first.';return}
+  sheet.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='photo-bauble-10x15.jpg';
+    document.body.appendChild(a);a.click();a.remove();msg.textContent='Downloaded. Print it at 10×15 cm with no cropping.'},'image/jpeg',0.95);
+});
+}
+</script>
+</body></html>
